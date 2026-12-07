@@ -1,4 +1,4 @@
-# ABCD Daily
+# Word Bank
 
 Write one word for every letter from A to Z, then send the list on WhatsApp. Progress stays in this browser. Nothing is saved on the server.
 
