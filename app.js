@@ -2,9 +2,9 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const STORAGE_KEY = "abcd-daily-words";
 const THEME_KEY = "abcd-daily-theme";
 const WORD_LIMIT = 40;
+const SENTENCE_LIMIT = 160;
 const NAME_LIMIT = 24;
 const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
-const WORDS_URL = "words.json";
 const THEME_MODES = ["system", "light", "dark"];
 const THEME_SCHEMES = ["teal", "ocean", "forest", "slate"];
 const MODE_LABELS = {
@@ -12,57 +12,6 @@ const MODE_LABELS = {
   light: "Light",
   dark: "Dark",
 };
-const TENSE_PATTERNS = [
-  // Verbs: keep base form after to / will / need
-  { pos: "v", tense: "Present", text: "I try to {w} every day at work." },
-  { pos: "v", tense: "Present", text: "I need to {w} before I decide." },
-  { pos: "v", tense: "Present", text: "In tough talks, I try to {w}." },
-  { pos: "v", tense: "Present", text: "Good HR work means I {w} with care." },
-  { pos: "v", tense: "Present", text: "When I listen well, I can {w} better." },
-  { pos: "v", tense: "Past", text: "Yesterday I had to {w} in a hard talk." },
-  { pos: "v", tense: "Past", text: "Last week I chose to {w} with my team." },
-  { pos: "v", tense: "Past", text: "In my last job I learned to {w}." },
-  { pos: "v", tense: "Present / Past", text: "I have tried to {w} in many interviews." },
-  { pos: "v", tense: "Present / Past", text: "We have learned to {w} under pressure." },
-  { pos: "v", tense: "Future", text: "Tomorrow I will {w} in the meeting." },
-  { pos: "v", tense: "Future", text: "Next week I will {w} before the interview." },
-  { pos: "v", tense: "Present / Future", text: "I am going to {w} with new joiners." },
-  { pos: "v", tense: "Past / Present", text: "I would {w} rather than rush." },
-
-  // Nouns: talk about / focus on / value
-  { pos: "n", tense: "Present", text: "I focus on {w} every day at work." },
-  { pos: "n", tense: "Present", text: "Good HR work needs {w}." },
-  { pos: "n", tense: "Present", text: "I talk about {w} in tough meetings." },
-  { pos: "n", tense: "Present", text: "{W} helps me do fair hiring." },
-  { pos: "n", tense: "Present", text: "My team values {w}." },
-  { pos: "n", tense: "Present", text: "I am learning about {w} from real cases." },
-  { pos: "n", tense: "Past", text: "Yesterday I talked about {w} in a hard talk." },
-  { pos: "n", tense: "Past", text: "Last week I focused on {w} with my team." },
-  { pos: "n", tense: "Past", text: "I used {w} during the last review." },
-  { pos: "n", tense: "Present / Past", text: "I have used {w} in many interviews." },
-  { pos: "n", tense: "Present / Past", text: "We have improved with {w}." },
-  { pos: "n", tense: "Future", text: "I will talk about {w} in tomorrow's meeting." },
-  { pos: "n", tense: "Future", text: "Next week I will focus on {w}." },
-  { pos: "n", tense: "Present / Future", text: "I am going to bring up {w} in every talk." },
-  { pos: "n", tense: "Past / Present", text: "I would choose {w} over rushing." },
-
-  // Adjectives: be / stay / remain
-  { pos: "a", tense: "Present", text: "I try to be {w} in every tough meeting." },
-  { pos: "a", tense: "Present", text: "Being {w} helps me do fair hiring." },
-  { pos: "a", tense: "Present", text: "Good HR people try to be {w}." },
-  { pos: "a", tense: "Present", text: "I stay {w} when I listen." },
-  { pos: "a", tense: "Present", text: "My team tries to stay {w} under pressure." },
-  { pos: "a", tense: "Past", text: "Yesterday I stayed {w} in a hard talk." },
-  { pos: "a", tense: "Past", text: "Last week I tried to be {w} with my team." },
-  { pos: "a", tense: "Past", text: "In my last job I learned to stay {w}." },
-  { pos: "a", tense: "Present / Past", text: "I have tried to be {w} in many interviews." },
-  { pos: "a", tense: "Present / Past", text: "We have stayed {w} through tough days." },
-  { pos: "a", tense: "Future", text: "Tomorrow I will stay {w} in the meeting." },
-  { pos: "a", tense: "Future", text: "Next week I will try to be {w}." },
-  { pos: "a", tense: "Present / Future", text: "I am going to stay {w} with new joiners." },
-  { pos: "a", tense: "Past / Present", text: "I would rather stay {w} than rush." },
-];
-
 const app = document.querySelector("#app");
 
 let focusDate = null;
@@ -72,8 +21,6 @@ let animating = false;
 let shouldCelebrate = false;
 let focusAfter = null;
 let celebrateFrame = 0;
-let wordBank = null;
-let tipByLetter = {};
 let nameError = false;
 
 function todayKey(date = new Date()) {
@@ -132,15 +79,96 @@ function wordStartsWithLetter(value, letter) {
   return Boolean(first) && first === String(letter).toUpperCase();
 }
 
-function practiceHint(letter, draft = "") {
+function blankSentences() {
+  return blankWords();
+}
+
+function cleanSentence(value) {
+  return String(value).replace(/\s+/g, " ").trim().slice(0, SENTENCE_LIMIT);
+}
+
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function sentenceUsesWord(sentence, word) {
+  const target = cleanWord(word);
+  if (!target) {
+    return false;
+  }
+  const pattern = new RegExp(
+    `(?:^|[^A-Za-z])${escapeRegExp(target)}(?:[^A-Za-z]|$)`,
+    "i",
+  );
+  return pattern.test(cleanSentence(sentence));
+}
+
+function sentenceWordCount(value) {
+  return cleanSentence(value).split(" ").filter(Boolean).length;
+}
+
+function sentenceProblem(word, sentence) {
+  const clean = cleanSentence(sentence);
+  const target = cleanWord(word);
+  if (!clean) {
+    return "empty";
+  }
+  if (!target) {
+    return "need-word";
+  }
+  if (!sentenceUsesWord(clean, target)) {
+    return "missing-word";
+  }
+  if (sentenceWordCount(clean) < 2) {
+    return "too-short";
+  }
+  return "";
+}
+
+function wordProblem(letter, draft) {
   const clean = cleanWord(draft);
   if (!clean) {
-    return fieldError ? "Write a word for this letter." : "Write a word, then continue.";
+    return "empty";
   }
   if (!wordStartsWithLetter(clean, letter)) {
+    return "letter";
+  }
+  return "";
+}
+
+function wordHintText(letter, draft) {
+  const problem = wordProblem(letter, draft);
+  if (problem === "empty") {
+    return "Write a word for this letter.";
+  }
+  if (problem === "letter") {
     return `Start with the letter ${letter}.`;
   }
-  return "Write a word, then continue.";
+  return "Now make a sentence with this word.";
+}
+
+function sentenceHintText(word, sentence) {
+  const target = cleanWord(word);
+  const problem = sentenceProblem(word, sentence);
+  if (problem === "empty") {
+    return target
+      ? `Make a sentence with "${target}".`
+      : "Write a sentence that uses your word.";
+  }
+  if (problem === "need-word") {
+    return "Write the word first.";
+  }
+  if (problem === "missing-word") {
+    return `Use "${target}" in the sentence.`;
+  }
+  if (problem === "too-short") {
+    return "Add more words so it reads as a sentence.";
+  }
+  return "This sentence uses your word.";
+}
+
+function sentenceShowsError(word, sentence, submitted) {
+  return submitted && Boolean(sentenceProblem(word, sentence));
 }
 
 function cleanName(value) {
@@ -206,6 +234,11 @@ function cleanWords(value) {
   return LETTERS.map((_, index) => cleanWord(source[index] || ""));
 }
 
+function cleanSentences(value) {
+  const source = Array.isArray(value) ? value : [];
+  return LETTERS.map((_, index) => cleanSentence(source[index] || ""));
+}
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -231,6 +264,7 @@ function emptyState() {
     name: "",
     days: [],
     words: blankWords(),
+    sentences: blankSentences(),
     cursor: 0,
     cursorDate: todayKey(),
     phase: "name",
@@ -244,7 +278,11 @@ function cleanDays(value) {
 
   const days = value
     .filter((day) => day && isDayKey(day.date) && Array.isArray(day.words))
-    .map((day) => ({ date: day.date, words: cleanWords(day.words) }))
+    .map((day) => ({
+      date: day.date,
+      words: cleanWords(day.words),
+      sentences: cleanSentences(day.sentences),
+    }))
     .filter((day) => day.words.every(Boolean));
 
   const byDate = new Map(days.map((day) => [day.date, day]));
@@ -275,6 +313,7 @@ function loadState() {
         name,
         days,
         words: blankWords(),
+        sentences: blankSentences(),
         cursor: 0,
         cursorDate: today,
         phase: "practice",
@@ -287,6 +326,7 @@ function loadState() {
       name,
       days,
       words: cleanWords(data.words),
+      sentences: cleanSentences(data.sentences),
       cursor: clamp(cursor, 0, LETTERS.length - 1),
       cursorDate: today,
       phase: days.some((day) => day.date === today) || phase === "practice"
@@ -301,7 +341,8 @@ function loadState() {
 
 let state = loadState();
 let saveFailed = false;
-let fieldError = false;
+let wordError = false;
+let sentenceError = false;
 calendarMonth = todayKey().slice(0, 7);
 
 function loadThemePrefs() {
@@ -431,12 +472,16 @@ function entryFor(date) {
   return state.days.find((day) => day.date === date) || null;
 }
 
-function wordLines(words) {
-  return LETTERS.map((letter, index) => `${letter} - ${words[index]}`);
-}
-
 function messageFor(entry) {
-  return [formatDay(entry.date), "", ...wordLines(entry.words)].join("\n");
+  const sentences = cleanSentences(entry.sentences);
+  const blocks = LETTERS.map((letter, index) => {
+    const lines = [letter, entry.words[index]];
+    if (sentences[index]) {
+      lines.push(sentences[index]);
+    }
+    return lines.join("\n");
+  });
+  return [formatDay(entry.date), ...blocks].join("\n\n");
 }
 
 function whatsAppHref(entry) {
@@ -449,242 +494,6 @@ function activeDate() {
     return focusDate;
   }
   return today;
-}
-
-function bankFor(letter) {
-  if (!wordBank || typeof wordBank !== "object") {
-    return [];
-  }
-  const list = wordBank[letter];
-  return Array.isArray(list) ? list : [];
-}
-
-function fillTipPattern(pattern, word) {
-  const clean = cleanWord(word);
-  const lower = clean.toLowerCase();
-  const titled = lower ? lower[0].toUpperCase() + lower.slice(1) : "";
-  return pattern
-    .replaceAll("{w}", lower)
-    .replaceAll("{W}", titled);
-}
-
-function wordPos(item) {
-  const pos = String(item?.pos || "").toLowerCase();
-  return pos === "v" || pos === "a" || pos === "n" ? pos : "n";
-}
-
-function patternsFor(pos) {
-  const matched = TENSE_PATTERNS.filter((pattern) => pattern.pos === pos);
-  return matched.length ? matched : TENSE_PATTERNS.filter((pattern) => pattern.pos === "n");
-}
-
-function makeTipLine(word, pos = "n", avoidSentence = "") {
-  const pool = patternsFor(pos);
-  const options = pool
-    .map((pattern) => ({
-      tense: pattern.tense,
-      sentence: fillTipPattern(pattern.text, word),
-    }))
-    .filter((item) => item.sentence && item.sentence !== avoidSentence);
-
-  if (!options.length) {
-    const fallback = pool[0] || TENSE_PATTERNS[0];
-    return {
-      tense: fallback.tense,
-      sentence: fillTipPattern(fallback.text, word),
-    };
-  }
-
-  return options[Math.floor(Math.random() * options.length)];
-}
-
-function pickTip(letter, avoidWord = "", avoidSentence = "") {
-  const list = bankFor(letter).filter((item) => item && cleanWord(item.word));
-  if (!list.length) {
-    return null;
-  }
-
-  const choices = list.length > 1
-    ? list.filter((item) => cleanWord(item.word).toLowerCase() !== avoidWord.toLowerCase())
-    : list;
-  const pick = choices[Math.floor(Math.random() * choices.length)];
-  const word = cleanWord(pick.word);
-  const pos = wordPos(pick);
-  const line = makeTipLine(word, pos, avoidSentence);
-  return {
-    word,
-    pos,
-    en: String(pick.en || "").trim(),
-    gu: String(pick.gu || "").trim(),
-    tense: line.tense,
-    sentence: line.sentence,
-  };
-}
-
-function currentTip() {
-  const letter = LETTERS[state.cursor];
-  if (!tipByLetter[letter]) {
-    tipByLetter[letter] = pickTip(letter);
-  }
-  return tipByLetter[letter];
-}
-
-function meaningHtml(tip) {
-  const gu = String(tip?.gu || "").trim();
-  const en = String(tip?.en || "").trim();
-  if (!gu && !en) {
-    return "";
-  }
-
-  return `
-    <span class="tip-meaning">
-      ${gu ? `<span class="tip-gu">${escapeHtml(gu)}</span>` : ""}
-      ${en ? `<span class="tip-en">${escapeHtml(en)}</span>` : ""}
-    </span>
-  `;
-}
-
-function paintTip(tip) {
-  const root = document.querySelector("#tip");
-  if (!root || !tip) {
-    return false;
-  }
-
-  const tense = root.querySelector(".tip-tense");
-  const word = root.querySelector(".tip-word");
-  const meaning = root.querySelector(".tip-meaning");
-  const sentence = root.querySelector(".tip-sentence");
-  if (tense) {
-    tense.textContent = tip.tense;
-  }
-  if (word) {
-    word.textContent = tip.word;
-  }
-  if (meaning) {
-    const gu = String(tip.gu || "").trim();
-    const en = String(tip.en || "").trim();
-    meaning.innerHTML = `
-      ${gu ? `<span class="tip-gu"></span>` : ""}
-      ${en ? `<span class="tip-en"></span>` : ""}
-    `;
-    const guNode = meaning.querySelector(".tip-gu");
-    const enNode = meaning.querySelector(".tip-en");
-    if (guNode) {
-      guNode.textContent = gu;
-    }
-    if (enNode) {
-      enNode.textContent = en;
-    }
-    meaning.hidden = !gu && !en;
-  }
-  if (sentence) {
-    sentence.textContent = tip.sentence;
-  }
-  root.hidden = false;
-  root.classList.remove("flip");
-  void root.offsetWidth;
-  root.classList.add("flip");
-  return true;
-}
-
-function refreshTip() {
-  const letter = LETTERS[state.cursor];
-  const current = tipByLetter[letter];
-  tipByLetter[letter] = pickTip(
-    letter,
-    current?.word || "",
-    current?.sentence || ""
-  ) || (
-    current?.word
-      ? {
-        word: current.word,
-        pos: current.pos || "n",
-        en: current.en || "",
-        gu: current.gu || "",
-        ...makeTipLine(current.word, current.pos || "n", current.sentence || ""),
-      }
-      : null
-  );
-
-  if (!paintTip(tipByLetter[letter])) {
-    render();
-  }
-}
-
-function useTip() {
-  const tip = currentTip();
-  const input = document.querySelector("#word");
-  if (!tip || !input) {
-    return;
-  }
-
-  input.value = tip.word.slice(0, WORD_LIMIT);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  fieldError = false;
-  focusWord();
-}
-
-function renderTip() {
-  if (!wordBank) {
-    return `
-      <aside class="tip tip-loading" id="tip" aria-live="polite">
-        <p class="tip-label">Suggestion</p>
-        <p class="tip-sentence">Loading a simple HR word…</p>
-      </aside>
-    `;
-  }
-
-  const tip = currentTip();
-  if (!tip) {
-    return `
-      <aside class="tip tip-empty" id="tip">
-        <p class="tip-label">Suggestion</p>
-        <p class="tip-sentence">Write any simple word for this letter.</p>
-      </aside>
-    `;
-  }
-
-  return `
-    <aside class="tip" id="tip" aria-live="polite">
-      <div class="tip-top">
-        <p class="tip-label">Try this word</p>
-        <span class="tip-tense">${escapeHtml(tip.tense)}</span>
-      </div>
-      <div class="tip-word-row">
-        <p class="tip-word">${escapeHtml(tip.word)}</p>
-        ${meaningHtml(tip)}
-      </div>
-      <p class="tip-sentence">${escapeHtml(tip.sentence)}</p>
-      <div class="tip-actions">
-        <button type="button" class="tip-use" id="use-tip">Use word</button>
-        <button type="button" class="tip-next" id="next-tip">Another</button>
-      </div>
-    </aside>
-  `;
-}
-
-function loadWordBank() {
-  if (window.ABCD_WORDS && typeof window.ABCD_WORDS === "object") {
-    wordBank = window.ABCD_WORDS;
-    return Promise.resolve(wordBank);
-  }
-
-  return fetch(WORDS_URL, { cache: "no-cache" })
-    .then((response) => {
-      if (!response.ok) {
-        throw new Error(`Could not load ${WORDS_URL}`);
-      }
-      return response.json();
-    })
-    .then((data) => {
-      wordBank = data && typeof data === "object" ? data : {};
-      return wordBank;
-    })
-    .catch((error) => {
-      console.error("Could not load word suggestions", error);
-      wordBank = {};
-      return wordBank;
-    });
 }
 
 function earliestMonth() {
@@ -755,7 +564,12 @@ function render() {
   const nextFocus = focusAfter;
   focusAfter = null;
   if (nextFocus) {
-    document.getElementById(nextFocus)?.focus();
+    const field = document.getElementById(nextFocus);
+    field?.focus();
+    if (field && (nextFocus === "word" || nextFocus === "sentence")) {
+      const end = field.value.length;
+      field.setSelectionRange(end, end);
+    }
   } else if (!showSummary) {
     focusWord();
   } else if (arrive) {
@@ -783,7 +597,7 @@ function renderName() {
     <aside class="cheer cheer-welcome" aria-live="polite">
       <p class="cheer-wave">Your daily A to Z starts here.</p>
       <p class="cheer-line">
-        Practice simple HR words, build confidence, and finish with a list you can share.
+        Write a word and a sentence for every letter, then share the list.
       </p>
     </aside>
     ${saveWarning()}
@@ -820,10 +634,12 @@ function renderPractice() {
   const isLast = state.cursor === LETTERS.length - 1;
   const progress = Math.round((position / LETTERS.length) * 100);
   const draft = state.words[state.cursor];
-  const letterMismatch = Boolean(cleanWord(draft)) && !wordStartsWithLetter(draft, letter);
-  const showError = fieldError || letterMismatch;
-  const hint = practiceHint(letter, draft);
-  const hintClass = showError ? "hint error" : "hint";
+  const sentence = state.sentences[state.cursor];
+  const showWordError = Boolean(wordProblem(letter, draft))
+    && (wordError || wordProblem(letter, draft) === "letter");
+  const showSentenceError = sentenceShowsError(draft, sentence, sentenceError);
+  const wordHintClass = showWordError ? "hint error" : "hint";
+  const sentenceHintClass = showSentenceError ? "hint error" : "hint";
   const nextLabel = isLast ? "Finish A to Z" : "Next";
 
   return `
@@ -855,28 +671,48 @@ function renderPractice() {
       </div>
     </div>
     ${saveWarning()}
-    ${renderTip()}
     <form class="writer" id="word-form">
-      <label class="word-row${showError ? " invalid" : ""}">
+      <label class="field-label" id="word-label" for="word">Word</label>
+      <div class="word-row${showWordError ? " invalid" : ""}">
         <span class="word-letter" translate="no">${letter}</span>
         <input
           id="word"
           name="word-${letter}"
           type="text"
           inputmode="text"
-          enterkeyhint="${isLast ? "done" : "next"}"
+          enterkeyhint="next"
           autocomplete="off"
           autocapitalize="words"
           maxlength="${WORD_LIMIT}"
           spellcheck="true"
           placeholder="Your word"
-          aria-label="Word for ${letter}"
-          aria-invalid="${showError ? "true" : "false"}"
+          aria-labelledby="word-label"
+          aria-invalid="${showWordError ? "true" : "false"}"
+          aria-describedby="word-hint"
           value="${escapeHtml(draft)}"
         />
         <span class="count-num${draft.length >= WORD_LIMIT - 8 ? " hot" : ""}" id="count">${draft.length}</span>
-      </label>
-      <p class="${hintClass}" ${showError ? 'role="alert"' : ""}>${hint}</p>
+      </div>
+      <p class="${wordHintClass}" id="word-hint" ${showWordError ? 'role="alert"' : ""}>${wordHintText(letter, draft)}</p>
+      <label class="field-label" id="sentence-label" for="sentence">Sentence</label>
+      <div class="word-row sentence-row${showSentenceError ? " invalid" : ""}">
+        <textarea
+          id="sentence"
+          name="sentence-${letter}"
+          rows="2"
+          enterkeyhint="${isLast ? "done" : "next"}"
+          autocomplete="off"
+          autocapitalize="sentences"
+          maxlength="${SENTENCE_LIMIT}"
+          spellcheck="true"
+          placeholder="Use your word in a sentence"
+          aria-labelledby="sentence-label"
+          aria-invalid="${showSentenceError ? "true" : "false"}"
+          aria-describedby="sentence-hint"
+        >${escapeHtml(sentence)}</textarea>
+        <span class="count-num${sentence.length >= SENTENCE_LIMIT - 24 ? " hot" : ""}" id="sentence-count">${sentence.length}</span>
+      </div>
+      <p class="${sentenceHintClass}" id="sentence-hint" ${showSentenceError ? 'role="alert"' : ""}>${sentenceHintText(draft, sentence)}</p>
       <div class="actions">
         ${state.cursor > 0 ? '<button type="button" class="ghost" id="back">Back</button>' : ""}
         <button type="submit" class="primary" id="next">${nextLabel}</button>
@@ -898,16 +734,24 @@ function renderSummary(savedToday, arrive) {
   const selected = activeDate();
   const entry = entryFor(selected) || savedToday;
   const viewingToday = entry.date === today;
+  const sentences = cleanSentences(entry.sentences);
   const lines = entry.words.map((word, index) => {
     const letter = LETTERS[index];
+    const sentence = sentences[index];
+    const copy = `
+      <span class="line-copy">
+        <span class="written">${escapeHtml(word)}</span>
+        ${sentence ? `<span class="line-sentence">${escapeHtml(sentence)}</span>` : ""}
+      </span>
+    `;
     const body = viewingToday
       ? `<button type="button" data-edit="${index}">
           <span class="mark" translate="no">${letter}</span>
-          <span class="written">${escapeHtml(word)}</span>
+          ${copy}
           <span class="edit-cue">Edit</span>
         </button>`
       : `<span class="mark" translate="no">${letter}</span>
-         <span class="written">${escapeHtml(word)}</span>`;
+         ${copy}`;
     return `<li style="--i:${index}">${body}</li>`;
   }).join("");
   const title = viewingToday ? "Today" : formatDay(entry.date);
@@ -1027,6 +871,7 @@ function bind() {
   const form = document.querySelector("#word-form");
   const nameForm = document.querySelector("#name-form");
   const input = document.querySelector("#word");
+  const sentenceInput = document.querySelector("#sentence");
   const nameInput = document.querySelector("#user-name");
   const stage = document.querySelector("#stage");
 
@@ -1040,8 +885,6 @@ function bind() {
   document.querySelector("#back-today")?.addEventListener("click", showToday);
   document.querySelector("#prev-month")?.addEventListener("click", () => changeMonth(-1));
   document.querySelector("#next-month")?.addEventListener("click", () => changeMonth(1));
-  document.querySelector("#use-tip")?.addEventListener("click", useTip);
-  document.querySelector("#next-tip")?.addEventListener("click", refreshTip);
   document.querySelector("#mode-cycle")?.addEventListener("click", cycleThemeMode);
   document.querySelector("#scheme-cycle")?.addEventListener("click", cycleThemeScheme);
   nameInput?.addEventListener("input", () => {
@@ -1068,14 +911,16 @@ function bind() {
 
   input?.addEventListener("input", onWordInput);
   input?.addEventListener("keydown", onWordKeydown);
+  sentenceInput?.addEventListener("input", onSentenceInput);
+  sentenceInput?.addEventListener("keydown", onSentenceKeydown);
   if (stage) {
     bindSwipe(stage);
     stage.addEventListener("click", () => input?.focus());
   }
 }
 
-function focusWord() {
-  const input = document.querySelector("#word");
+function focusField(id) {
+  const input = document.getElementById(id);
   if (!input) {
     return;
   }
@@ -1084,29 +929,15 @@ function focusWord() {
   input.setSelectionRange(end, end);
 }
 
-function paintWordFeedback(input) {
-  const letter = LETTERS[state.cursor];
-  const value = input.value;
-  const clean = cleanWord(value);
-  const mismatch = Boolean(clean) && !wordStartsWithLetter(clean, letter);
-  const emptyError = fieldError && !clean;
-  const showError = mismatch || emptyError;
-  const message = practiceHint(letter, value);
+function focusWord() {
+  focusField("word");
+}
 
-  if (mismatch) {
-    fieldError = true;
-  } else if (clean) {
-    fieldError = false;
-  }
-
-  input.setAttribute("aria-invalid", showError ? "true" : "false");
-  input.closest(".word-row")?.classList.toggle("invalid", showError);
-
-  const hint = document.querySelector(".hint");
+function paintHint(id, message, showError) {
+  const hint = document.getElementById(id);
   if (!hint) {
     return;
   }
-
   hint.textContent = message;
   hint.classList.toggle("error", showError);
   if (showError) {
@@ -1114,6 +945,32 @@ function paintWordFeedback(input) {
   } else {
     hint.removeAttribute("role");
   }
+}
+
+function paintWordFeedback(input) {
+  const letter = LETTERS[state.cursor];
+  const problem = wordProblem(letter, input.value);
+  if (problem === "letter") {
+    wordError = true;
+  } else if (!problem) {
+    wordError = false;
+  }
+  const showError = problem === "letter" || (wordError && problem === "empty");
+  input.setAttribute("aria-invalid", showError ? "true" : "false");
+  input.closest(".word-row")?.classList.toggle("invalid", showError);
+  paintHint("word-hint", wordHintText(letter, input.value), showError);
+}
+
+function paintSentenceFeedback(input) {
+  const word = document.querySelector("#word")?.value || "";
+  const problem = sentenceProblem(word, input.value);
+  if (!problem) {
+    sentenceError = false;
+  }
+  const showError = sentenceShowsError(word, input.value, sentenceError);
+  input.setAttribute("aria-invalid", showError ? "true" : "false");
+  input.closest(".word-row")?.classList.toggle("invalid", showError);
+  paintHint("sentence-hint", sentenceHintText(word, input.value), showError);
 }
 
 function onWordInput(event) {
@@ -1124,14 +981,40 @@ function onWordInput(event) {
     count.classList.toggle("hot", input.value.length >= WORD_LIMIT - 8);
   }
   paintWordFeedback(input);
+  const sentenceInput = document.querySelector("#sentence");
+  if (sentenceInput) {
+    paintSentenceFeedback(sentenceInput);
+  }
+}
+
+function onSentenceInput(event) {
+  const input = event.currentTarget;
+  const count = document.querySelector("#sentence-count");
+  if (count) {
+    count.textContent = String(input.value.length);
+    count.classList.toggle("hot", input.value.length >= SENTENCE_LIMIT - 24);
+  }
+  paintSentenceFeedback(input);
 }
 
 function onWordKeydown(event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    focusField("sentence");
+    return;
+  }
   const input = event.currentTarget;
   const atStart = input.selectionStart === 0 && input.selectionEnd === 0;
   if (event.key === "ArrowLeft" && atStart) {
     event.preventDefault();
     goBack();
+  }
+}
+
+function onSentenceKeydown(event) {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    submitWord();
   }
 }
 
@@ -1165,6 +1048,16 @@ function readWord() {
   return input ? cleanWord(input.value) : "";
 }
 
+function readSentence() {
+  const input = document.querySelector("#sentence");
+  return input ? cleanSentence(input.value) : "";
+}
+
+function rememberDraft() {
+  state.words[state.cursor] = readWord();
+  state.sentences[state.cursor] = readSentence();
+}
+
 function saveName(event) {
   event.preventDefault();
   const input = document.querySelector("#user-name");
@@ -1180,7 +1073,6 @@ function saveName(event) {
   state.phase = "practice";
   state.cursorDate = todayKey();
   saveState();
-  tipByLetter = {};
   render();
 }
 
@@ -1191,10 +1083,12 @@ function sameDayOrRestart() {
   }
 
   state.words = blankWords();
+  state.sentences = blankSentences();
   state.cursor = 0;
   state.cursorDate = today;
   state.phase = "practice";
-  fieldError = false;
+  wordError = false;
+  sentenceError = false;
   focusDate = null;
   saveState();
   render();
@@ -1226,9 +1120,13 @@ function animateThen(run) {
   }
 
   animating = true;
-  const input = document.querySelector("#word");
-  if (input) {
-    input.disabled = true;
+  const wordInput = document.querySelector("#word");
+  const sentenceInput = document.querySelector("#sentence");
+  if (wordInput) {
+    wordInput.disabled = true;
+  }
+  if (sentenceInput) {
+    sentenceInput.disabled = true;
   }
   hero.classList.add("leave");
   window.setTimeout(() => {
@@ -1245,31 +1143,34 @@ function goNext(event) {
 
   const letter = LETTERS[state.cursor];
   const word = readWord();
-  if (!word) {
-    fieldError = true;
-    state.words[state.cursor] = "";
-    saveState();
-    render();
-    return;
-  }
-
-  if (!wordStartsWithLetter(word, letter)) {
-    fieldError = true;
+  const sentence = readSentence();
+  const wordIssue = wordProblem(letter, word);
+  const sentenceIssue = sentenceProblem(word, sentence);
+  if (wordIssue || sentenceIssue) {
+    wordError = Boolean(wordIssue);
+    sentenceError = Boolean(sentenceIssue);
     state.words[state.cursor] = word;
+    state.sentences[state.cursor] = sentence;
+    focusAfter = wordIssue ? "word" : "sentence";
     saveState();
     render();
-    focusWord();
     return;
   }
 
   const index = state.cursor;
   const isLast = index >= LETTERS.length - 1;
   animateThen(() => {
-    fieldError = false;
+    wordError = false;
+    sentenceError = false;
     state.words[index] = word;
+    state.sentences[index] = sentence;
     if (isLast) {
       const today = todayKey();
-      const entry = { date: today, words: [...state.words] };
+      const entry = {
+        date: today,
+        words: [...state.words],
+        sentences: [...state.sentences],
+      };
       const found = state.days.findIndex((day) => day.date === today);
       if (found >= 0) {
         state.days[found] = entry;
@@ -1293,10 +1194,13 @@ function goBack() {
   }
 
   const draft = readWord();
+  const sentence = readSentence();
   const index = state.cursor;
   animateThen(() => {
-    fieldError = false;
+    wordError = false;
+    sentenceError = false;
     state.words[index] = draft;
+    state.sentences[index] = sentence;
     state.cursor = index - 1;
     saveState();
   });
@@ -1309,7 +1213,8 @@ function showSummary() {
 
   state.phase = "summary";
   state.cursorDate = todayKey();
-  fieldError = false;
+  wordError = false;
+  sentenceError = false;
   focusDate = todayKey();
   clearArmed = false;
   saveState();
@@ -1330,10 +1235,12 @@ function editLetter(index) {
   }
 
   state.words = [...entry.words];
+  state.sentences = cleanSentences(entry.sentences);
   state.cursor = index;
   state.phase = "practice";
   state.cursorDate = todayKey();
-  fieldError = false;
+  wordError = false;
+  sentenceError = false;
   focusDate = null;
   clearArmed = false;
   saveState();
@@ -1345,10 +1252,11 @@ function practiceAgain() {
   state.cursor = 0;
   state.cursorDate = todayKey();
   state.words = blankWords();
-  fieldError = false;
+  state.sentences = blankSentences();
+  wordError = false;
+  sentenceError = false;
   focusDate = null;
   clearArmed = false;
-  tipByLetter = {};
   saveState();
   render();
 }
@@ -1392,11 +1300,11 @@ function clearDays(event) {
   state = emptyState();
   state.name = keptName;
   state.phase = keptName ? "practice" : "name";
-  fieldError = false;
+  wordError = false;
+  sentenceError = false;
   nameError = false;
   clearArmed = false;
   focusDate = null;
-  tipByLetter = {};
   calendarMonth = todayKey().slice(0, 7);
   saveState();
   render();
@@ -1526,7 +1434,7 @@ function persistDraft() {
   if (!input || input.disabled) {
     return;
   }
-  state.words[state.cursor] = cleanWord(input.value);
+  rememberDraft();
   saveState();
 }
 
@@ -1568,14 +1476,4 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", persistDraft);
 
 watchKeyboard();
-
-wordBank = window.ABCD_WORDS && typeof window.ABCD_WORDS === "object"
-  ? window.ABCD_WORDS
-  : null;
-
-loadWordBank().then(() => {
-  tipByLetter = {};
-  render();
-});
-
 render();

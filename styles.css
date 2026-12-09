@@ -1,7 +1,6 @@
 :root {
   --font-display: Fraunces, Georgia, "Iowan Old Style", serif;
   --font-body: Manrope, "Avenir Next", "Segoe UI", sans-serif;
-  --font-gu: "Noto Sans Gujarati", Manrope, sans-serif;
   --radius: 0.35rem;
   --hot: #c2410c;
   --send: #128c7e;
@@ -515,139 +514,6 @@ h1,
   min-height: 0;
 }
 
-.tip {
-  display: grid;
-  gap: 0.3rem;
-  padding: 0.65rem 0.7rem 0.65rem 0.75rem;
-  border: 1px solid var(--edge);
-  border-radius: var(--radius);
-  border-left: 3px solid var(--accent);
-  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-soft) 100%);
-  box-shadow: var(--shadow);
-  flex: none;
-}
-
-.tip.flip {
-  animation: letter-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.tip-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-}
-
-.tip-label,
-.tip-sentence {
-  margin: 0;
-  color: var(--muted);
-}
-
-.tip-label {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.tip-tense {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.5rem;
-  padding: 0.18rem 0.5rem;
-  border-radius: 0.2rem;
-  background: var(--done-bg);
-  color: var(--done-deep);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.tip-word-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  margin-top: 0.15rem;
-}
-
-.tip-word {
-  margin: 0;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  flex: none;
-}
-
-.tip-meaning {
-  display: grid;
-  gap: 0.05rem;
-  margin: 0;
-  margin-left: auto;
-  color: var(--muted);
-  line-height: 1.15;
-  text-align: right;
-}
-
-.tip-gu {
-  color: var(--ink);
-  font-family: var(--font-gu);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.tip-en {
-  font-family: var(--font-display);
-  font-size: 0.78rem;
-  font-weight: 560;
-  font-style: italic;
-  letter-spacing: 0.01em;
-}
-
-.tip-sentence {
-  font-size: 0.88rem;
-  line-height: 1.3;
-}
-
-.tip-actions {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 0.35rem;
-  margin-top: 0.05rem;
-}
-
-.tip-use,
-.tip-next {
-  min-height: 2.2rem;
-  border: 0;
-  border-radius: var(--radius);
-  cursor: pointer;
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.tip-use {
-  background: linear-gradient(180deg, var(--accent) 0%, var(--done) 100%);
-  color: var(--btn-ink);
-  box-shadow: 0 8px 18px var(--accent-glow);
-}
-
-.tip-next {
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-}
-
-.tip-loading,
-.tip-empty {
-  background: var(--card);
-  border-left-color: var(--edge);
-}
-
 .word-row {
   display: flex;
   align-items: center;
@@ -686,7 +552,17 @@ h1,
   color: var(--done-deep);
 }
 
-.word-row input {
+.field-label {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.word-row input,
+.sentence-row textarea {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -698,12 +574,45 @@ h1,
   font-size: max(16px, 1.2rem);
 }
 
-.word-row input:focus {
+.sentence-row {
+  align-items: flex-start;
+}
+
+.sentence-row textarea {
+  min-height: 2.7rem;
+  max-height: 5.2rem;
+  resize: none;
+  font-size: max(16px, 1.02rem);
+  line-height: 1.35;
+  font-family: inherit;
+}
+
+.sentence-row .count-num {
+  padding-top: 0.5rem;
+}
+
+.word-row input:focus,
+.sentence-row textarea:focus {
   outline: none;
 }
 
-.word-row input::placeholder {
+.word-row input::placeholder,
+.sentence-row textarea::placeholder {
   color: var(--placeholder);
+}
+
+.line-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.line-sentence {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .count-num {
@@ -764,6 +673,7 @@ h1,
 
 .word-list li,
 .word-list button {
+  align-items: flex-start;
   gap: 0.65rem;
   width: 100%;
   padding: 0.55rem 0.75rem;
@@ -780,6 +690,7 @@ h1,
 }
 
 .word-list .mark {
+  margin-top: 0.12rem;
   width: 1.7rem;
   height: 1.7rem;
   border-radius: 0.2rem;
@@ -789,8 +700,6 @@ h1,
 }
 
 .word-list .written {
-  flex: 1;
-  min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-size: 1.12rem;
@@ -800,6 +709,7 @@ h1,
 
 .edit-cue {
   flex: none;
+  margin-top: 0.28rem;
   color: var(--muted);
   font-size: 0.75rem;
   letter-spacing: 0.04em;
@@ -1024,13 +934,6 @@ h1,
   body[data-screen="practice"] .cheer-line {
     display: none;
   }
-
-  body[data-screen="practice"] .tip-sentence {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
 }
 
 @media (max-height: 740px) {
@@ -1067,30 +970,12 @@ body[data-keyboard="open"] .progress-count {
   font-size: 1rem;
 }
 
-body[data-keyboard="open"] .tip {
-  padding: 0.65rem 0.75rem;
-  gap: 0.35rem;
-}
-
-body[data-keyboard="open"] .tip-word {
-  font-size: 1.25rem;
-}
-
-body[data-keyboard="open"] .tip-meaning {
+body[data-keyboard="open"] .cheer {
   display: none;
 }
 
-body[data-keyboard="open"] .tip-word-row {
-  flex-wrap: nowrap;
-}
-
-body[data-keyboard="open"] .tip-sentence {
-  font-size: 0.88rem;
-}
-
-body[data-keyboard="open"] .tip-use,
-body[data-keyboard="open"] .tip-next {
-  min-height: 2.25rem;
+body[data-keyboard="open"] .sentence-row textarea {
+  min-height: 2.3rem;
 }
 
 body[data-keyboard="open"] #app {
@@ -1125,7 +1010,6 @@ body[data-keyboard="open"] #app {
   .orb,
   .hero-letter,
   .hero-letter.leave,
-  .tip.flip,
   .word-row.invalid,
   .word-list.arrive li {
     animation: none;
